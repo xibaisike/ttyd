@@ -6,10 +6,17 @@
  * libwebsockets library. Where a behavior must be observable from a
  * test, the stub uses cmocka's mock() / will_return() machinery.
  *
+ * Signature and ABI checks against the real library live in
+ * tests/test_lws_contract.c (see tests/lws_contract.h for typedefs).
+ * When adding a stub here, add the matching typedef and TTYD_LWS_BIND
+ * entry in test_lws_contract.c.
+ *
  * Conventions:
  *   - lws_hdr_copy:
  *       will_return(lws_hdr_copy, "string") → returns positive length, fills dest
  *       will_return(lws_hdr_copy, NULL)     → returns -1 (header not present)
+ *   - lws_hdr_total_length:
+ *       will_return(lws_hdr_total_length, n) → returns n
  *   - All other functions are no-op stubs returning success.
  */
 
@@ -79,7 +86,9 @@ int lws_hdr_custom_length(struct lws *wsi, const char *name, int nlen) {
 
 int
 lws_hdr_total_length(struct lws *wsi, enum lws_token_indexes h) {
-  return 0;
+  (void)wsi;
+  (void)h;
+  return mock_type(int);
 }
 
 int lws_callback_on_writable(struct lws *wsi) {

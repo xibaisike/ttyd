@@ -120,6 +120,7 @@ static void test_ring_buf_overflow_single_write(void **state) {
   ring_buf_write(&rb, "abcdefgh", 8);
   // write >= capacity: keeps last 4 bytes
   assert_int_equal(rb.len, 4);
+  assert_int_equal(rb.total_written, 8);
 
   char out[8];
   size_t n = ring_buf_read(&rb, 0, out, sizeof(out));
@@ -181,6 +182,7 @@ static void test_ring_buf_truncate(void **state) {
   ring_buf_write(&rb, "abcdef", 6);
   ring_buf_truncate(&rb, 3);
   assert_int_equal(rb.len, 3);
+  assert_int_equal(rb.total_written, 6);
 
   char out[8];
   size_t n = ring_buf_read(&rb, 0, out, sizeof(out));

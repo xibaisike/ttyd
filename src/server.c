@@ -328,65 +328,77 @@ int main(int argc, char **argv) {
 
   FILE *cfg_fp = fopen("config.json", "r");
   if (cfg_fp != NULL) {
-    fseek(cfg_fp, 0, SEEK_END);
-    long cfg_size = ftell(cfg_fp);
-    fseek(cfg_fp, 0, SEEK_SET);
-    char *cfg_buf = xmalloc(cfg_size + 1);
-    fread(cfg_buf, 1, cfg_size, cfg_fp);
-    cfg_buf[cfg_size] = '\0';
+    long cfg_size = -1;
+    char *cfg_buf = NULL;
+    bool cfg_read_ok = false;
+
+    if (fseek(cfg_fp, 0, SEEK_END) == 0) {
+      cfg_size = ftell(cfg_fp);
+      if (cfg_size >= 0 && fseek(cfg_fp, 0, SEEK_SET) == 0) {
+        cfg_buf = xmalloc((size_t)cfg_size + 1);
+        size_t nread = fread(cfg_buf, 1, (size_t)cfg_size, cfg_fp);
+        cfg_buf[nread] = '\0';
+        cfg_read_ok = !ferror(cfg_fp) && nread == (size_t)cfg_size;
+      }
+    }
     fclose(cfg_fp);
 
-    cfg_obj = json_tokener_parse(cfg_buf);
-    free(cfg_buf);
+    if (cfg_read_ok) {
+      cfg_obj = json_tokener_parse(cfg_buf);
+      free(cfg_buf);
 
-    if (cfg_obj != NULL) {
-      struct json_object *args_obj = NULL;
-      if (json_object_object_get_ex(cfg_obj, "args", &args_obj) &&
-          json_object_is_type(args_obj, json_type_array)) {
-        int cfg_argc = json_object_array_length(args_obj);
-        int cli_start = calc_command_start(argc, argv);
-        int cli_opts_count = cli_start - 1;
-        int cli_cmd_count = argc - cli_start;
+      if (cfg_obj != NULL) {
+        struct json_object *args_obj = NULL;
+        if (json_object_object_get_ex(cfg_obj, "args", &args_obj) &&
+            json_object_is_type(args_obj, json_type_array)) {
+          int cfg_argc = json_object_array_length(args_obj);
+          int cli_start = calc_command_start(argc, argv);
+          int cli_opts_count = cli_start - 1;
+          int cli_cmd_count = argc - cli_start;
 
-        // build temp argv for config to find its command start
-        char **cfg_argv = xmalloc(sizeof(char *) * (cfg_argc + 2));
-        cfg_argv[0] = argv[0];
-        for (int i = 0; i < cfg_argc; i++)
-          cfg_argv[1 + i] = (char *)json_object_get_string(json_object_array_get_idx(args_obj, i));
-        cfg_argv[cfg_argc + 1] = NULL;
-        int cfg_cmd_start = calc_command_start(cfg_argc + 1, cfg_argv);
-        int cfg_opts_count = cfg_cmd_start - 1;
-        int cfg_cmd_count = cfg_argc + 1 - cfg_cmd_start;
+          // build temp argv for config to find its command start
+          char **cfg_argv = xmalloc(sizeof(char *) * (cfg_argc + 2));
+          cfg_argv[0] = argv[0];
+          for (int i = 0; i < cfg_argc; i++)
+            cfg_argv[1 + i] = (char *)json_object_get_string(json_object_array_get_idx(args_obj, i));
+          cfg_argv[cfg_argc + 1] = NULL;
+          int cfg_cmd_start = calc_command_start(cfg_argc + 1, cfg_argv);
+          int cfg_opts_count = cfg_cmd_start - 1;
+          int cfg_cmd_count = cfg_argc + 1 - cfg_cmd_start;
 
-        // merged: argv[0] + config_opts + cli_opts + (cli_cmd ?: config_cmd)
-        char **cmd_src;
-        int cmd_count;
-        if (cli_cmd_count > 0) {
-          cmd_src = &argv[cli_start];
-          cmd_count = cli_cmd_count;
-        } else {
-          cmd_src = &cfg_argv[cfg_cmd_start];
-          cmd_count = cfg_cmd_count;
+          // merged: argv[0] + config_opts + cli_opts + (cli_cmd ?: config_cmd)
+          char **cmd_src;
+          int cmd_count;
+          if (cli_cmd_count > 0) {
+            cmd_src = &argv[cli_start];
+            cmd_count = cli_cmd_count;
+          } else {
+            cmd_src = &cfg_argv[cfg_cmd_start];
+            cmd_count = cfg_cmd_count;
+          }
+
+          merged_argc = 1 + cfg_opts_count + cli_opts_count + cmd_count;
+          merged_argv = xmalloc(sizeof(char *) * (merged_argc + 1));
+          int pos = 0;
+          merged_argv[pos++] = argv[0];
+          for (int i = 0; i < cfg_opts_count; i++)
+            merged_argv[pos++] = cfg_argv[1 + i];
+          for (int i = 0; i < cli_opts_count; i++)
+            merged_argv[pos++] = argv[1 + i];
+          for (int i = 0; i < cmd_count; i++)
+            merged_argv[pos++] = cmd_src[i];
+          merged_argv[pos] = NULL;
+
+          free(cfg_argv);
+          argc = merged_argc;
+          argv = merged_argv;
         }
-
-        merged_argc = 1 + cfg_opts_count + cli_opts_count + cmd_count;
-        merged_argv = xmalloc(sizeof(char *) * (merged_argc + 1));
-        int pos = 0;
-        merged_argv[pos++] = argv[0];
-        for (int i = 0; i < cfg_opts_count; i++)
-          merged_argv[pos++] = cfg_argv[1 + i];
-        for (int i = 0; i < cli_opts_count; i++)
-          merged_argv[pos++] = argv[1 + i];
-        for (int i = 0; i < cmd_count; i++)
-          merged_argv[pos++] = cmd_src[i];
-        merged_argv[pos] = NULL;
-
-        free(cfg_argv);
-        argc = merged_argc;
-        argv = merged_argv;
+      } else {
+        fprintf(stderr, "ttyd: warning: failed to parse config.json\n");
       }
     } else {
-      fprintf(stderr, "ttyd: warning: failed to parse config.json\n");
+      fprintf(stderr, "ttyd: warning: failed to read config.json\n");
+      free(cfg_buf);
     }
   }
 

@@ -31,3 +31,10 @@ add_executable(test_osc133 test_osc133.c ${CMAKE_SOURCE_DIR}/src/osc133.c)
 target_link_libraries(test_osc133 ${CMOCKA_LIBRARIES})
 target_compile_definitions(test_osc133 PRIVATE _GNU_SOURCE)
 add_test(NAME test_osc133 COMMAND test_osc133)
+
+# test_lws_contract — links real libwebsockets to catch API/ABI breaks that
+# libwebsocket_sub.c stubs would not detect.
+add_executable(test_lws_contract test_lws_contract.c)
+target_link_libraries(test_lws_contract ${CMOCKA_LIBRARIES} ${LINK_LIBS})
+target_compile_definitions(test_lws_contract PRIVATE _GNU_SOURCE)
+add_test(NAME test_lws_contract COMMAND test_lws_contract)

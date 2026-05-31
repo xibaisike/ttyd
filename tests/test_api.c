@@ -48,8 +48,10 @@ void session_close(session_t *session) {
  * Mock lws functions
  *
  * The libwebsockets stubs live in tests/libwebsocket_sub.c and are
- * linked into this test binary. lws_hdr_copy uses cmocka mock() —
- * see libwebsocket_sub.c for the will_return convention.
+ * linked into this test binary. Signature/ABI checks against the real
+ * library are in tests/test_lws_contract.c (see tests/lws_contract.h).
+ * lws_hdr_copy uses cmocka mock() — see libwebsocket_sub.c for the
+ * will_return convention.
  * ================================================================== */
 
 /* ==================================================================
@@ -164,12 +166,13 @@ static bool check_accept_gzip(const char *accept_encoding) {
 /* ==================================================================
  * describe("detect_method")
  *   — exercises the real detect_method() from src/api.c by
- *     controlling lws_hdr_copy via cmocka mocks.
+ *     controlling lws_hdr_total_length and lws_hdr_copy via cmocka mocks.
  * ================================================================== */
 
 static void it_should_default_to_GET_when_no_method_headers_are_present(void **state) {
   (void)state;
-  /* GIVEN no POST_URI header is present */
+  /* GIVEN no method URI tokens and no H2 :method header */
+  will_return_int_count(lws_hdr_total_length, 0, -1);
   will_return(lws_hdr_copy, NULL);
 
   /* WHEN detect_method is invoked */
@@ -182,8 +185,8 @@ static void it_should_default_to_GET_when_no_method_headers_are_present(void **s
 
 static void it_should_return_POST_when_post_uri_header_is_present(void **state) {
   (void)state;
-  /* GIVEN a POST_URI header indicating a POST request */
-  will_return(lws_hdr_copy, "/api/sessions");
+  /* GIVEN WSI_TOKEN_POST_URI is present (URI length > 0 confirms POST) */
+  will_return_int_count(lws_hdr_total_length, 13, -1);
 
   /* WHEN detect_method is invoked */
   char method[16];
@@ -196,8 +199,8 @@ static void it_should_return_POST_when_post_uri_header_is_present(void **state) 
 #if defined(LWS_ROLE_H2)
 static void it_should_return_DELETE_when_h2_method_header_is_DELETE(void **state) {
   (void)state;
-  /* GIVEN no POST_URI but an H2 :method=DELETE header */
-  will_return(lws_hdr_copy, NULL);
+  /* GIVEN no method URI tokens but an H2 :method=DELETE header */
+  will_return_int_count(lws_hdr_total_length, 0, -1);
   will_return(lws_hdr_copy, "DELETE");
 
   /* WHEN detect_method is invoked */
@@ -210,8 +213,8 @@ static void it_should_return_DELETE_when_h2_method_header_is_DELETE(void **state
 
 static void it_should_return_PUT_when_h2_method_header_is_PUT(void **state) {
   (void)state;
-  /* GIVEN no POST_URI but an H2 :method=PUT header */
-  will_return(lws_hdr_copy, NULL);
+  /* GIVEN no method URI tokens but an H2 :method=PUT header */
+  will_return_int_count(lws_hdr_total_length, 0, -1);
   will_return(lws_hdr_copy, "PUT");
 
   /* WHEN detect_method is invoked */
@@ -224,8 +227,8 @@ static void it_should_return_PUT_when_h2_method_header_is_PUT(void **state) {
 
 static void it_should_return_GET_when_h2_method_header_is_explicitly_GET(void **state) {
   (void)state;
-  /* GIVEN no POST_URI but an explicit H2 :method=GET header */
-  will_return(lws_hdr_copy, NULL);
+  /* GIVEN no method URI tokens but an explicit H2 :method=GET header */
+  will_return_int_count(lws_hdr_total_length, 0, -1);
   will_return(lws_hdr_copy, "GET");
 
   /* WHEN detect_method is invoked */
@@ -238,9 +241,9 @@ static void it_should_return_GET_when_h2_method_header_is_explicitly_GET(void **
 
 static void it_should_prefer_POST_over_h2_method_header(void **state) {
   (void)state;
-  /* GIVEN both POST_URI and an H2 :method header could be present */
-  /* AND POST_URI is checked first */
-  will_return(lws_hdr_copy, "/api/sessions");
+  /* GIVEN WSI_TOKEN_POST_URI is present */
+  /* AND POST_URI is checked before the H2 :method fallback */
+  will_return_int_count(lws_hdr_total_length, 13, -1);
 
   /* WHEN detect_method is invoked */
   char method[16];

@@ -161,6 +161,10 @@ static void process_read_cb(pty_process *process, pty_buf_t *buf, bool eof) {
   session_conn_t *c = session->connections;
   while (c != NULL) {
     if (c->replay_done) {
+      if (c->pss->pty_buf != NULL) {
+        pty_buf_free(c->pss->pty_buf);
+        c->pss->pty_buf = NULL;
+      }
       pty_buf_t *copy = xmalloc(sizeof(pty_buf_t));
       copy->base = xmalloc(buf->len);
       memcpy(copy->base, buf->base, buf->len);

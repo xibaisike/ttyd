@@ -170,6 +170,7 @@ void ring_buf_write(ring_buf_t *rb, const char *data, size_t len) {
     memcpy(rb->data, data + len - rb->capacity, rb->capacity);
     rb->head = 0;
     rb->len = rb->capacity;
+    rb->total_written += len;
     return;
   }
 
@@ -211,5 +212,4 @@ void ring_buf_truncate(ring_buf_t *rb, size_t target_len) {
   size_t discard = rb->len - target_len;
   rb->head = (rb->head + rb->capacity - discard) % rb->capacity;
   rb->len = target_len;
-  rb->total_written -= discard;
 }

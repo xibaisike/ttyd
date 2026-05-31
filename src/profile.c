@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "compat.h"
 #include "logger.h"
 
 static const char *phase_names[PROFILE_PHASE_COUNT] = {

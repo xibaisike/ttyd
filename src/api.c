@@ -65,31 +65,29 @@ static int api_list_sessions(struct lws *wsi, struct pss_http *pss) {
   }
 
   json_object *arr = json_object_new_array();
-  int total = 0;
+  int matched = 0;
   int skip = (page_number - 1) * page_size;
 
   session_t *s = g_sessions;
   while (s != NULL) {
-    if (name_filter != NULL && strstr(s->name, name_filter) == NULL) {
-      s = s->next;
-      continue;
+    if (name_filter == NULL || strstr(s->name, name_filter) != NULL) {
+      if (matched >= skip && matched < skip + page_size) {
+        json_object *obj = json_object_new_object();
+        json_object_object_add(obj, "name", json_object_new_string(s->name));
+        json_object_object_add(obj, "state", json_object_new_string(
+            s->state == SESSION_RUNNING ? "running" : "paused"));
+        json_object_object_add(obj, "connections", json_object_new_int(s->connection_count));
+        json_object_object_add(obj, "created_at", json_object_new_int64((int64_t)s->created_at));
+        json_object_array_add(arr, obj);
+      }
+      matched++;
     }
-    if (total >= skip && total < skip + page_size) {
-      json_object *obj = json_object_new_object();
-      json_object_object_add(obj, "name", json_object_new_string(s->name));
-      json_object_object_add(obj, "state", json_object_new_string(
-          s->state == SESSION_RUNNING ? "running" : "paused"));
-      json_object_object_add(obj, "connections", json_object_new_int(s->connection_count));
-      json_object_object_add(obj, "created_at", json_object_new_int64((int64_t)s->created_at));
-      json_object_array_add(arr, obj);
-    }
-    total++;
     s = s->next;
   }
 
   json_object *result = json_object_new_object();
   json_object_object_add(result, "sessions", arr);
-  json_object_object_add(result, "total", json_object_new_int(total));
+  json_object_object_add(result, "total", json_object_new_int(matched));
   json_object_object_add(result, "pageSize", json_object_new_int(page_size));
   json_object_object_add(result, "pageNumber", json_object_new_int(page_number));
 

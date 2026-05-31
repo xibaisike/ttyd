@@ -5,8 +5,14 @@
 #ifdef _MSC_VER
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #define strcasecmp _stricmp
 #define strncasecmp _strnicmp
+
+#ifndef CLOCK_MONOTONIC
+#define CLOCK_MONOTONIC 1
+#endif
+int clock_gettime(int clock_id, struct timespec *tp);
 
 #ifndef S_ISDIR
 #define S_ISDIR(m) (((m) & _S_IFMT) == _S_IFDIR)
